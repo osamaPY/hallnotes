@@ -486,6 +486,36 @@ def test_server_prefs_and_sound_preset(raw, own_prefs_file):
     assert client.post("/api/sound-preset", json={"path": name, "preset": "nope"}).status_code == 400
 
 
+def test_legacy_compression_pref_is_ignored_when_loading_and_saving(raw, own_prefs_file):
+    """A preferences file that still has `compression` loads and saves from the Defaults dialog without an error."""
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from hallnotes import server
+    own_prefs_file.write_text(json.dumps({"compression": True, "reverb_wet_db": -17}))
+    server.STATE["root"] = Path(raw).parent.resolve()
+    client = TestClient(server.app, base_url="http://127.0.0.1")
+    loaded = client.get("/api/prefs").json()["prefs"]
+    assert "compression" not in loaded and loaded["reverb_wet_db"] == -17
+    r = client.put("/api/prefs", json={"values": dict(loaded, air_db=1.0)})
+    assert r.status_code == 200 and r.json()["prefs"]["air_db"] == 1.0
+    assert json.loads(own_prefs_file.read_text()) == {"reverb_wet_db": -17.0, "air_db": 1.0}
+
+
+def test_profile_saved_with_a_removed_pref_still_works(raw, own_prefs_file):
+    """Profiles hold every preference, so those from 0.5.0 and earlier have `compression`: they load and save again."""
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    from hallnotes import server
+    from hallnotes.preferences import DEFAULT_PREFS
+    old = dict(DEFAULT_PREFS, compression=False, reverb_wet_db=-15)
+    own_prefs_file.with_name("preference-sets.json").write_text(json.dumps({"Old": old}))
+    server.STATE["root"] = Path(raw).parent.resolve()
+    client = TestClient(server.app, base_url="http://127.0.0.1")
+    values = client.get("/api/prefs").json()["presets"]["u:Old"]["prefs"]
+    assert "compression" not in values and values["reverb_wet_db"] == -15
+    assert client.put("/api/prefs", json={"values": values}).status_code == 200
+
+
 def test_named_preference_sets(raw, own_prefs_file):
     """Save as set: needs a name, can't take a built-in's name, holds every preference, applies to a piece, deletes."""
     from pathlib import Path

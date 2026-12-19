@@ -3,7 +3,6 @@
   "ceiling_db": -1.3,
   "reverb_wet_db": -12,
   "air_db": 1.5,
-  "compression": false,
   "widen_corr_above": 0.9,
   "widen_db": 3.0,
   "quiet_room_at_target_db": -75,

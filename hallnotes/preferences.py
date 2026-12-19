@@ -31,7 +31,6 @@ DEFAULT_PREFS = {
     "ceiling_db": -1.3,            # true peak
     "reverb_wet_db": -12,          # "more"; -17 = "slight"
     "air_db": 1.5,
-    "compression": False,          # compression lifts room noise in quiet passages
     "widen_corr_above": 0.9,       # widen only near-mono sources
     "widen_db": 3.0,
     "quiet_room_at_target_db": -75,  # room this quiet at master level -> offer no room reduction
@@ -55,7 +54,6 @@ PREF_SPEC = {
     "ceiling_db": ("num", -6.0, 0.0),
     "reverb_wet_db": ("num_or_none", -30.0, -3.0),
     "air_db": ("num", 0.0, 6.0),
-    "compression": ("bool",),
     "widen_corr_above": ("num", 0.5, 1.0),
     "widen_db": ("num", 0.0, 6.0),
     "quiet_room_at_target_db": ("num", -100.0, -50.0),
@@ -168,11 +166,16 @@ def check_prefs(values):
     return out
 
 
+def _known(values):
+    """Only the preferences that still exist: a file saved by an older version may hold one that has been removed."""
+    return {k: v for k, v in values.items() if k in PREF_SPEC}
+
+
 def load_prefs(path=None):
     """The preferences in use: the defaults, with the values saved in the file at `path` on top."""
     p = dict(DEFAULT_PREFS)
     if path and Path(path).exists():
-        p.update(json.loads(Path(path).read_text()))
+        p.update(_known(json.loads(Path(path).read_text())))
     return p
 
 
@@ -214,7 +217,7 @@ def load_sets(path):
     """Your named profiles, {name: preferences}. A missing or damaged file gives none."""
     try:
         d = json.loads(Path(path).read_text())
-        return d if isinstance(d, dict) else {}
+        return {name: _known(v) for name, v in d.items()} if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
 

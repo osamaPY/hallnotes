@@ -296,7 +296,6 @@ def _tone(P):
 
     Technically: reverb_wet_db is the level of the synthetic hall against the dry sound; air_db is a high shelf at 10 kHz;
     ride is slow, downward only and before the loudness gain, so it only ever turns loud passages down.
-    The preference "compression" doesn't turn compression on; it only hides the note saying there is none.
     """
     R = []
     if P["reverb_wet_db"] is None:
@@ -313,8 +312,7 @@ def _tone(P):
                      f"Downward-only ride (threshold {P['ride']['thr_db']:g} dB RMS, ratio {P['ride']['ratio']:g}): the "
                      "loudest passages come down slowly before the loudness gain, so the limiter works less and quiet "
                      "parts keep their level."))
-    if not P["compression"]:
-        R.append(rec("compress", "compress", None, "No compression: it lifts room noise in quiet passages.", level="info"))
+    R.append(rec("compress", "compress", None, "No compression: it lifts room noise in quiet passages.", level="info"))
     return R
 
 
