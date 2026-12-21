@@ -123,15 +123,28 @@ def _check_source(a):
       decoded_mp3   the analysis found a sudden end to the highs (analysis._lowpass_hz)
       clipping      a warning if any of the listed clipped runs is in the music; only a note if all are within applause,
                     or up to 0.5 s after it
+      channels      a warning for more than two channels: only the first two are used (pipeline.load)
+      mono          a note for one channel: it is copied to both sides, and the master is stereo
     """
     R = []
+    n = a.get("channels", 2)
+    if n > 2:
+        R.append(rec("channels", None, None,
+                     f"{n} channels: Hallnotes uses only the first two, as left and right, and leaves channels 3 to {n} "
+                     "out of the master. To include them, mix the recording to stereo first and open that file.",
+                     dict(channels=n), "warn"))
+    elif n == 1:
+        R.append(rec("mono", None, None,
+                     "Mono recording: the same sound goes to both sides, and the master is a stereo file. The hall "
+                     "reverb differs between the sides, so it adds a little width; with no reverb both sides stay the same.",
+                     dict(channels=n), "info"))
     render_signs = sum([a["digital_silence_s"] > 0.5, a["highs_in_gaps_db"] < -125, a["noise_floor_lsb16"] < 1.0,
                         a["sub40_in_gaps_db"] < -120])
     if render_signs >= 2:
         R.append(rec("render_check", None, None,
                      "Several signs of a MIDI / sample-library render, not a live recording: "
                      f"{a['digital_silence_s']} s of digital silence, highs in the gaps at {a['highs_in_gaps_db']} dB, "
-                     f"noise floor {a['noise_floor_lsb16']} LSB. A very quiet live room can look the same; confirm "
+                     f"noise in the quietest second {a['noise_floor_lsb16']} × 16-bit step. A very quiet live room can look the same; confirm "
                      "before mastering (live signs: a non-zero noise floor, clicks after the last note, an abrupt end).",
                      dict(digital_silence_s=a["digital_silence_s"], highs_in_gaps_db=a["highs_in_gaps_db"],
                           noise_floor_lsb16=a["noise_floor_lsb16"]), "warn"))
@@ -259,8 +272,9 @@ def _room_reduction(a, P, sample):
             o = dict(region=sample or a["quietest_second"], over_db=P["opening_over_db"], end=round(onset + 10, 1))
             R.append(rec("opening", "opening", o,
                          "Extra reduction for the quiet opening, from the opening's own room sound, blended out "
-                         f"by {ts(o['end'] + 2)}. Extend 'end' past any early pause; lower over_db (1.5) if soft "
-                         "harmonics sit close to the noise."))
+                         f"by {ts(o['end'] + 2)}. If the quiet opening goes on longer, move Opening reduction ends at "
+                         "(Settings) past it. If soft high notes in it sound dulled, lower the opening's extra reduction "
+                         "to 1.5 dB."))
     return R
 
 
@@ -312,7 +326,9 @@ def _tone(P):
                      f"Downward-only ride (threshold {P['ride']['thr_db']:g} dB RMS, ratio {P['ride']['ratio']:g}): the "
                      "loudest passages come down slowly before the loudness gain, so the limiter works less and quiet "
                      "parts keep their level."))
-    R.append(rec("compress", "compress", None, "No compression: it lifts room noise in quiet passages.", level="info"))
+    R.append(rec("compress", "compress", None,
+                 "Compression isn't suggested: it lifts the room noise in quiet passages. It's under Settings > Dynamics "
+                 "if you want it; Downward ride, in the sound profile, lowers only the loud passages instead.", level="info"))
     return R
 
 
@@ -325,9 +341,11 @@ def _loudness(a, P):
     peak at ceiling_db. LRA is the loudness range: how far the loud and soft passages are apart.
     """
     return [rec("loudness", "target_lufs", P["target_lufs"],
-                f"Music measures {a.get('lufs_music')} LUFS (LRA {a.get('lra_music')}); normalize to "
-                f"{P['target_lufs']} LUFS with a {P['ceiling_db']} dBTP true-peak limiter.",
-                dict(lufs_music=a.get("lufs_music"), peak_dbfs=a["peak_dbfs"]))]
+                f"The detected music measures {a.get('lufs_music')} LUFS (LRA {a.get('lra_music')} LU), the whole file "
+                f"{a.get('lufs_file')} LUFS. The master is brought to {P['target_lufs']} LUFS, measured over the Music "
+                f"span in Settings, with a {P['ceiling_db']} dBTP true-peak limiter. Until you apply the detected music "
+                "span or set your own, that span is the whole file, applause included.",
+                dict(lufs_music=a.get("lufs_music"), lufs_file=a.get("lufs_file"), peak_dbfs=a["peak_dbfs"]))]
 
 
 # ---------- the ending ----------

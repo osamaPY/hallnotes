@@ -287,3 +287,31 @@ def test_compare_only_custom(app):
     app.js("customizeSound()")
     app.compare(12, 12.5)
     assert app.render("custom").startswith("Rendered your Custom settings.")
+
+
+def test_changing_a_profile_value_switches_to_custom(app):
+    """The sound settings can be changed while a profile is in use: the piece then uses Custom, starting from the
+    profile's values with the change, and the profile itself stays as it was."""
+    assert app.js("S.sound.set") == "defaults"
+    app.page.click('nav.tabs button[data-tab="settings"]')
+    before = app.js("JSON.stringify(S.prefs.presets.defaults)")
+    air = app.page.locator(".sound-box .field", has_text="Air shelf").locator("input")
+    assert air.is_enabled()
+    air.fill("2.5")
+    air.press("Tab")
+    assert app.js("S.sound.set") == "custom"
+    assert app.js("S.cfg.air_db") == 2.5 and app.js("S.sound.custom.air_db") == 2.5
+    assert 'now uses Custom, starting from "My defaults"' in app.js("document.querySelector('#status').textContent")
+    assert app.js("JSON.stringify(S.prefs.presets.defaults)") == before
+    assert app.saved()["sound"]["set"] == "custom"
+
+
+def test_repair_times_to_the_millisecond(app):
+    """A repair's times can be typed to the millisecond, and show as they were typed; whole hundredths stay short."""
+    app.regions(repairs=[(14.9, 15.1)])
+    app.page.click('nav.tabs button[data-tab="repairs"]')
+    start, end = app.page.locator("#tab-repairs input.time").all()[:2]
+    start.fill("0:14.945")
+    start.press("Tab")
+    assert app.repairs == [[[14.945, 15.1]]]
+    assert start.input_value() == "0:14.945" and end.input_value() == "0:15.10"

@@ -174,7 +174,8 @@ pull request and every push to main ([.github/workflows/tests.yml](.github/workf
 
 - **Analyze first.** Loudness (EBU R128), true peak, loudness range, stereo correlation, clipping, room
   level, noise floor, and where the music, applause and ring-out are. It also checks that the file is
-  really a live recording and not a decoded MP3.
+  really a live recording and not a decoded MP3. A mono recording is mastered as stereo; with more than two
+  channels, only the first two are used, and the analysis says so.
 - **Recommendations from rules, not AI.** Each suggestion shows the measurement behind it, for example
   *"L/R correlation 0.97 (near mono): add 3.0 dB side above 150 Hz."* or *"Room at about -68.4 dBFS at
   master level: stronger band reduction (down to ~60 Hz rumble)."* Targets and thresholds are your
@@ -200,6 +201,9 @@ pull request and every push to main ([.github/workflows/tests.yml](.github/workf
   moment of the full master.
 - **Deliverables.** A 24-bit master at the recording's sample rate, a 16-bit 44.1 kHz CD WAV (TPDF dither),
   a tagged 320 kbps MP3 and, optionally, a website MP3 at -19 LUFS, in the recording's `hallnotes` folder.
+  Converting to 44.1 kHz and MP3 encoding move the peaks, so the CD WAV and MP3 are limited again afterwards and
+  checked against the ceiling (the MP3 starts 0.3 dB lower). After an export, each file's loudness and true peak is
+  listed. The master is written as rendered; its true peak can end up a few tenths of a dB over the ceiling.
 
 ## The processing chain
 
@@ -242,7 +246,8 @@ reduction, reverb, air, width, downward ride and loudness. Its **Profile** menu 
 - **One of your profiles**: values you saved under a name.
 - **Custom**: your own values for this piece.
 
-A profile is read-only in the box. **Customize** copies it into Custom, which you can then change. Switching to a
+Change any value in the box and the piece switches to Custom, starting from the profile's values; the profile itself
+isn't changed (**Customize** does the same without changing anything yet). Switching to a
 profile keeps your Custom values, so choosing Custom again brings them back. The rules still decide per recording
 (width only for a near-mono source, no room reduction for a very quiet room). Everything under **This piece** stays
 as it is, including where the opening reduction ends. A recommendation card that would change a value the profile
